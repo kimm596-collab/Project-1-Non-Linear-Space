@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branching Time - The Garden of Forking Paths</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #e8e8e8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            padding: 20px;
+        }
+        
+        .container {
+            position: relative;
+            width: 100%;
+            max-width: 1400px;
+            aspect-ratio: 16/9;
+        }
+        
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .ellipse {
+            fill: none;
+            stroke: #2a2a2a;
+            stroke-width: 1.2;
+            transition: all 0.3s ease;
+        }
+        
+        .hoop-group:hover .ellipse {
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+            animation: rotateInPlace 2s linear infinite;
+        }
+        
+        @keyframes rotateInPlace {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+        
+        .wave-path {
+            fill: none;
+            stroke: #2a2a2a;
+            stroke-width: 1.2;
+        }
+        
+        .title {
+            font-size: 46px;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            fill: #000;
+        }
+        
+        .subtitle {
+            font-size: 13px;
+            font-weight: 300;
+            letter-spacing: 0.02em;
+            fill: #2a2a2a;
+        }
+        
+        .side-text {
+            font-size: 11px;
+            font-weight: 300;
+            letter-spacing: 0.15em;
+            fill: #2a2a2a;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <svg viewBox="0 0 1400 800" xmlns="http://www.w3.org/2000/svg">
+            <!-- Horizontal ellipses (4 total) -->
+            <!-- First ellipse (top) -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="700" cy="200" rx="600" ry="28"/>
+                <ellipse class="ellipse" cx="700" cy="196" rx="600" ry="28"/>
+            </g>
+            
+            <!-- Second ellipse (middle - with triple 3D effect) -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="700" cy="400" rx="600" ry="28"/>
+                <ellipse class="ellipse" cx="700" cy="396" rx="600" ry="28"/>
+                <ellipse class="ellipse" cx="700" cy="392" rx="600" ry="28"/>
+            </g>
+            
+            <!-- Third ellipse (smaller) -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="700" cy="600" rx="500" ry="24"/>
+                <ellipse class="ellipse" cx="700" cy="596" rx="500" ry="24"/>
+            </g>
+            
+            <!-- Fourth ellipse (smallest) -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="700" cy="760" rx="350" ry="20"/>
+                <ellipse class="ellipse" cx="700" cy="756" rx="350" ry="20"/>
+            </g>
+            
+            <!-- Vertical ellipse (rotated middle ellipse) -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="485" cy="400" rx="90" ry="380"/>
+                <ellipse class="ellipse" cx="485" cy="396" rx="90" ry="380"/>
+                <ellipse class="ellipse" cx="485" cy="392" rx="90" ry="380"/>
+            </g>
+            
+            <!-- Smaller vertical ellipse nested inside, right edges aligned -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="525" cy="400" rx="50" ry="280"/>
+                <ellipse class="ellipse" cx="525" cy="396" rx="50" ry="280"/>
+                <ellipse class="ellipse" cx="525" cy="392" rx="50" ry="280"/>
+            </g>
+            
+            <!-- Smallest vertical ellipse, right edges aligned -->
+            <g class="hoop-group">
+                <ellipse class="ellipse" cx="555" cy="400" rx="20" ry="200"/>
+                <ellipse class="ellipse" cx="555" cy="396" rx="20" ry="200"/>
+                <ellipse class="ellipse" cx="555" cy="392" rx="20" ry="200"/>
+            </g>
+            
+            <!-- Title text -->
+            <text class="title" x="140" y="392" text-anchor="start" dominant-baseline="middle">BRANCHING TIME</text>
+            
+            <!-- Quote -->
+            <text class="subtitle" x="900" y="660" text-anchor="start">"I leave to various future times,</text>
+            <text class="subtitle" x="900" y="680" text-anchor="start">but not to all, my garden of forking paths."</text>
+            
+            <!-- Side text -->
+            <text class="side-text" x="40" y="400" text-anchor="middle" transform="rotate(-90 40 400)">THE GARDEN OF FORKING PATHS</text>
+        </svg>
+    </div>
+</body>
+</html>
