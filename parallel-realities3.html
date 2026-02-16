@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parallel Realities 3 - The Garden of Forking Paths</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Tenor+Sans&family=Jost:wght@200&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%; height: 100%;
+            background-color: #000000;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 220px 220px; opacity: 0.07; mix-blend-mode: screen;
+        }
+        body::after {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.35' numOctaves='6' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url(%23m)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 380px 380px; opacity: 0.05; mix-blend-mode: screen;
+        }
+
+        .fade-top, .fade-bottom {
+            position: fixed; left: 0; width: 100%;
+            height: 100px; z-index: 5; pointer-events: none;
+        }
+        .fade-top { top: 0; background: linear-gradient(to bottom, #000000 0%, transparent 100%); }
+        .fade-bottom { bottom: 0; height: 60px; background: linear-gradient(to top, #000000 0%, transparent 100%); }
+
+        .sidebar {
+            position: fixed; left: 50px; bottom: 50px;
+            transform: rotate(-90deg); transform-origin: left bottom;
+            z-index: 20;
+        }
+        .sidebar a { text-decoration: none; }
+        .sidebar-text {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 0.65rem; font-weight: 300; letter-spacing: 0.2em;
+            color: #282826;
+            text-shadow:
+                0px -2px 1px  rgba(255,255,255,0.42),
+                0px -3px 7px  rgba(255,255,255,0.18),
+                0px  2px 2px  rgba(0,0,0,1.0),
+                0px  4px 12px rgba(0,0,0,0.95);
+            transition: color 0.3s ease;
+        }
+        .sidebar a:hover .sidebar-text { color: #3e3e3c; }
+
+        .page-title {
+            position: fixed; bottom: 50px; right: 50px;
+            cursor: pointer; text-decoration: none; display: inline-block; z-index: 20;
+        }
+        .title-text {
+            font-family: 'Tenor Sans', sans-serif;
+            font-size: 1rem; font-weight: 400; letter-spacing: 0.25em;
+            position: relative; color: #282826;
+            text-shadow:
+                0px -2px 1px  rgba(255,255,255,0.42),
+                0px -3px 7px  rgba(255,255,255,0.18),
+                0px  2px 2px  rgba(0,0,0,1.0),
+                0px  4px 12px rgba(0,0,0,0.95);
+        }
+        .title-text::after {
+            content: ''; position: absolute; left: 0; top: 50%;
+            width: 100%; height: 1px; background-color: #282826;
+            transform: translateY(-50%); transform-origin: left center;
+            transition: transform 0.8s ease;
+        }
+        .page-title:hover .title-text::after { transform: translateY(-50%) scaleX(0); }
+
+        .scroll-container {
+            position: fixed; inset: 0;
+            overflow-y: scroll; z-index: 2;
+        }
+        .scroll-container::-webkit-scrollbar { display: none; }
+        .scroll-container { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .scroll-track {
+            display: flex; flex-direction: column; align-items: center;
+            padding-top: 30vh; padding-bottom: 50vh;
+        }
+
+        .block {
+            width: 100%; padding: 40px 40px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .block-inner { max-width: 680px; width: 100%; }
+
+        .para {
+            font-family: 'Jost', sans-serif;
+            font-size: 1.05rem; font-weight: 200;
+            line-height: 1.9; letter-spacing: 0.04em;
+            text-align: justify;
+            color: rgba(255,255,255,0.12);
+            transition: color 0.8s ease;
+        }
+
+        .block.active .para   { color: rgba(255,255,255,0.92); }
+        .block.adjacent .para { color: rgba(255,255,255,0.28); }
+
+        .afterthought {
+            font-family: 'Jost', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 200;
+            letter-spacing: 0.08em;
+            text-align: right;
+            margin-top: 3em;
+            padding-right: 1em;
+            color: rgba(255,255,255,0);
+            position: relative;
+        }
+
+        .afterthought.visible {
+            animation: afterthoughtReveal 12s cubic-bezier(0.25, 0.0, 0.75, 1.0) forwards;
+        }
+
+        @keyframes afterthoughtReveal {
+            0%   { 
+                color: rgba(255,255,255,0);    
+                transform: translateY(8px);  
+                text-shadow: none;
+            }
+            20%  { 
+                color: rgba(255,255,255,0.15); 
+                transform: translateY(4px);
+                text-shadow: 0 0 12px rgba(255,255,255,0.15);
+            }
+            45%  { 
+                color: rgba(255,255,255,0.30); 
+                transform: translateY(1px);
+                text-shadow: 0 0 10px rgba(255,255,255,0.22), 0 0 20px rgba(255,255,255,0.10);
+            }
+            70%  { 
+                color: rgba(255,255,255,0.24); 
+                transform: translateY(0px);
+                text-shadow: 0 0 12px rgba(255,255,255,0.18), 0 0 24px rgba(255,255,255,0.08);
+            }
+            100% { 
+                color: rgba(255,255,255,0);    
+                transform: translateY(-4px);
+                text-shadow: 0 0 22px rgba(255,255,255,0.06);
+            }
+        }
+
+        #windowWord {
+            color: inherit;
+            text-decoration: none;
+            transition: color 0.3s ease, text-shadow 0.3s ease;
+            cursor: pointer;
+        }
+        #windowWord:hover {
+            color: rgba(255,255,255,1) !important;
+            text-shadow: 0 0 20px rgba(255,255,255,0.8), 0 0 40px rgba(255,255,255,0.4);
+        }
+
+        #windowCanvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .t-char {
+            display: inline-block;
+            transition: color 0.4s ease;
+        }
+
+        @keyframes tCharFloat {
+            0%   { transform: translate(0px, 0px) rotate(0deg); }
+            20%  { transform: translate(var(--tx1), var(--ty1)) rotate(var(--tr1)); }
+            45%  { transform: translate(var(--tx2), var(--ty2)) rotate(var(--tr2)); }
+            70%  { transform: translate(var(--tx3), var(--ty3)) rotate(var(--tr3)); }
+            100% { transform: translate(0px, 0px) rotate(0deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="fade-top"></div>
+<div class="fade-bottom"></div>
+
+<div class="sidebar">
+    <a href="index.html"><div class="sidebar-text">THE GARDEN OF FORKING PATHS</div></a>
+</div>
+
+<a href="page2.html" class="page-title">
+    <div class="title-text">PARALLEL REALITIES</div>
+</a>
+
+<div class="scroll-container" id="scroller">
+    <div class="scroll-track">
+
+        <div class="block" data-index="0">
+            <div class="block-inner">
+                <p class="para">I sat up on the bed, in senseless and perfect silence, as if Madden was already peering at me. Something - perhaps merely a desire to prove my total penury to myself - made me empty out my pockets. I found just what I knew I was going to find. The American watch, the nickel-plated chain and the square coin, the key ring with the useless but compromising keys to Runeberg's office, the notebook, a letter which I decided to destroy at once (and which I did not destroy), a five shilling piece, two single shillings and some pennies, a red and blue pencil, a handkerchief - and a revolver with a single bullet. Absurdly I held it and weighed it in my hand, to give myself courage. Vaguely I thought that a pistol shot can be heard for a great distance.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="1">
+            <div class="block-inner">
+                <p class="para">In ten minutes I had developed my plan. The telephone directory gave me the name of the one person capable of passing on the information. He lived in a suburb of Fenton, less than half an hour away by train.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="2">
+            <div class="block-inner">
+                <p class="para">I am a <span id="timorousWord">timorous</span> man. I can say it now, now that I have brought my incredibly risky plan to an end. It was not easy to bring about, and I know that its execution was terrible. I did not do it for Germany - no! Such a barbarous country is of no importance to me, particularly since it had degraded me by making me become a spy. Furthermore, I knew an Englishman - a modest man - who, for me, is as great as Goethe. I did not speak with him for more than an hour, but during that time, he was Goethe.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="3">
+            <div class="block-inner">
+                <p class="para">I carried out my plan because I felt the Chief had some fear of those of my race, of those uncountable forebears whose culmination lies in me. I wished to prove to him that a yellow man could save his armies. Besides, I had to escape the Captain. His hands and voice could, at any moment, knock and beckon at my door.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="4">
+            <div class="block-inner">
+                <p class="para">Silently, I dressed, took leave of myself in the mirror, went down the stairs, sneaked a look at the quiet street, and went out. The station was not far from my house, but I thought it more prudent to take a cab. I told myself that I thus ran less chance of being recognized. The truth is that, in the deserted street, I felt infinitely visible and vulnerable. I recall that I told the driver to stop short of the main entrance. I got out with a painful and deliberate slowness.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="5">
+            <div class="block-inner">
+                <p class="para">I was going to the village of Ashgrove, but took a ticket for a station further on. The train would leave in a few minutes, at eight-fifty. I hurried, for the next would not go until half past nine. There was almost no one on the platform. I walked through the carriages. I remember some farmers, a woman dressed in mourning, a youth deep in Tacitus' Annals and a wounded, happy soldier.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="6">
+            <div class="block-inner">
+                <p class="para">At last the train pulled out. A man I recognized ran furiously, but vainly, the length of the platform. It was Captain Richard Madden. Shattered, trembling, I huddled in the distant corner of the seat, as far as possible from the fearful <a href="branching-time.html" id="windowWord">window</a>.</p>
+                <canvas id="windowCanvas"></canvas>
+                <p class="afterthought">I am a timorous man.</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const scroller = document.getElementById('scroller');
+const blocks   = document.querySelectorAll('.block');
+const lastIdx  = blocks.length - 1;
+
+// ── Active block tracking ──────────────────────────────────────
+function getActiveIndex() {
+    const viewCenter = scroller.scrollTop + window.innerHeight / 2;
+    let closest = 0, minDist = Infinity;
+    blocks.forEach((b, i) => {
+        const dist = Math.abs((b.offsetTop + b.offsetHeight / 2) - viewCenter);
+        if (dist < minDist) { minDist = dist; closest = i; }
+    });
+    return closest;
+}
+
+// ── Timorous animation ─────────────────────────────────────────
+const timorousWord = document.getElementById('timorousWord');
+timorousWord.innerHTML = timorousWord.textContent.split('').map(l => `<span class="t-char">${l}</span>`).join('');
+const chars = timorousWord.querySelectorAll('.t-char');
+
+function rv(min, max) { return (Math.random() * (max - min) + min).toFixed(2); }
+
+function animateTimorous() {
+    chars.forEach((ch, i) => {
+        const dur = 2200 + Math.random() * 1800;
+        ch.style.setProperty('--tx1', `${rv(-1.2,1.2)}px`);
+        ch.style.setProperty('--ty1', `${rv(-2.0,0.5)}px`);
+        ch.style.setProperty('--tr1', `${rv(-1.2,1.2)}deg`);
+        ch.style.setProperty('--tx2', `${rv(-1.5,1.5)}px`);
+        ch.style.setProperty('--ty2', `${rv(-1.0,1.5)}px`);
+        ch.style.setProperty('--tr2', `${rv(-0.8,0.8)}deg`);
+        ch.style.setProperty('--tx3', `${rv(-1.0,1.0)}px`);
+        ch.style.setProperty('--ty3', `${rv(-1.8,0.8)}px`);
+        ch.style.setProperty('--tr3', `${rv(-1.0,1.0)}deg`);
+        ch.style.animation = 'none';
+        ch.offsetHeight;
+        ch.style.animation = `tCharFloat ${dur}ms ease-in-out ${i*80}ms infinite`;
+    });
+}
+function stopTimorous() {
+    chars.forEach(ch => { ch.style.animation = 'none'; });
+}
+
+// ── Afterthought ───────────────────────────────────────────────
+const afterthought = document.querySelector('.afterthought');
+let afterthoughtPlayed = false;
+
+function triggerAfterthought() {
+    if (afterthoughtPlayed) return;
+    afterthoughtPlayed = true;
+    setTimeout(() => {
+        afterthought.classList.remove('visible');
+        void afterthought.offsetHeight;
+        afterthought.classList.add('visible');
+    }, 800);
+}
+
+// ── Tilted square canvas ───────────────────────────────────────
+const canvas = document.getElementById('windowCanvas');
+const ctx    = canvas.getContext('2d');
+let squarePlayed  = false;
+let squareProgress = 0;
+
+function resizeCanvas() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); if (squarePlayed) drawTiltedSquare(1); });
+
+function drawTiltedSquare(progress) {
+    const ww = document.getElementById('windowWord');
+    if (!ww) return;
+    const rect = ww.getBoundingClientRect();
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const pad  = 5;
+    const rect_l = rect.left  - 2;  // tight to the w
+    const rect_r = rect.right + pad;
+    const rect_t = rect.top   - pad;
+    const rect_b = rect.bottom + pad;
+    const shear  = 4; // horizontal shift for tilt
+
+    const corners = [
+        { x: rect_l + shear, y: rect_t },
+        { x: rect_r + shear, y: rect_t },
+        { x: rect_r - shear, y: rect_b },
+        { x: rect_l - shear, y: rect_b },
+    ];
+
+    const total = progress * 4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth   = 0.9;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+    ctx.beginPath();
+
+    let done = 0;
+    for (let i = 0; i < 4; i++) {
+        const a = corners[i];
+        const b = corners[(i + 1) % 4];
+        const t = Math.min(1, Math.max(0, total - done));
+        if (t <= 0) break;
+        if (i === 0) ctx.moveTo(a.x, a.y);
+        ctx.lineTo(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        done++;
+        if (t < 1) break;
+    }
+    ctx.stroke();
+}
+
+function animateSquare() {
+    squareProgress += 0.006;
+    drawTiltedSquare(Math.min(squareProgress, 1));
+    if (squareProgress < 1) requestAnimationFrame(animateSquare);
+}
+
+function startSquare() {
+    if (squarePlayed) return;
+    squarePlayed = true;
+    setTimeout(animateSquare, 400);
+}
+
+// ── Main update loop ───────────────────────────────────────────
+function updateClasses() {
+    const active = getActiveIndex();
+    blocks.forEach((b, i) => {
+        b.classList.remove('active', 'adjacent');
+        if (i === active)                b.classList.add('active');
+        else if (Math.abs(i-active)===1) b.classList.add('adjacent');
+    });
+    if (active === 2) animateTimorous(); else stopTimorous();
+    if (active === lastIdx) { triggerAfterthought(); startSquare(); }
+}
+
+scroller.addEventListener('scroll', updateClasses);
+updateClasses();
+</script>
+
+</body>
+</html>

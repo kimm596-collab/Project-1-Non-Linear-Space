@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branching Time 3 - The Garden of Forking Paths</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Tenor+Sans&family=Jost:wght@200&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; background-color: #1e2018; overflow: hidden; }
+
+        body::before {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 200px 200px; opacity: 0.07; mix-blend-mode: screen;
+        }
+        body::after {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.32' numOctaves='6' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url(%23m)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 380px 380px; opacity: 0.05; mix-blend-mode: screen;
+        }
+
+        .fade-top, .fade-bottom { position: fixed; left: 0; width: 100%; pointer-events: none; z-index: 5; }
+        .fade-top    { top: 0;    height: 100px; background: linear-gradient(to bottom, #1e2018 0%, transparent 100%); }
+        .fade-bottom { bottom: 0; height: 60px;  background: linear-gradient(to top,    #1e2018 0%, transparent 100%); }
+
+        .emboss {
+            color: #2a2d22;
+            text-shadow: 0px -2px 1px rgba(180,190,155,0.42), 0px -3px 7px rgba(180,190,155,0.16),
+                         0px 2px 2px rgba(0,0,0,1.0), 0px 4px 12px rgba(0,0,0,0.85), 0px 2px 20px rgba(0,0,0,0.50);
+            transition: color 0.4s ease, text-shadow 0.4s ease;
+        }
+        a:hover .emboss {
+            color: #3e4232;
+            text-shadow: 0px -2px 2px rgba(190,200,165,0.55), 0px -3px 10px rgba(190,200,165,0.24),
+                         0px 2px 3px rgba(0,0,0,1.0), 0px 5px 14px rgba(0,0,0,0.95), 0px 2px 26px rgba(0,0,0,0.60);
+        }
+
+        .sidebar { position: fixed; left: 50px; bottom: 50px; transform: rotate(-90deg); transform-origin: left bottom; z-index: 20; }
+        .sidebar a { text-decoration: none; }
+        .sidebar-text { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 0.65rem; font-weight: 300; letter-spacing: 0.2em; }
+
+        .page-title { position: fixed; bottom: 50px; right: 50px; cursor: pointer; text-decoration: none; display: inline-block; z-index: 20; }
+        .title-text { font-family: 'Tenor Sans', sans-serif; font-size: 1rem; font-weight: 400; letter-spacing: 0.25em; position: relative; }
+        .title-text::after {
+            content: ''; position: absolute; left: 0; top: 50%;
+            width: 100%; height: 1px; background-color: #4a3e35;
+            transform: translateY(-50%); transform-origin: left center; transition: transform 0.8s ease;
+        }
+        .page-title:hover .title-text::after { transform: translateY(-50%) scaleX(0); }
+
+        .scroll-container { position: fixed; inset: 0; overflow-y: scroll; z-index: 2; -ms-overflow-style: none; scrollbar-width: none; }
+        .scroll-container::-webkit-scrollbar { display: none; }
+
+        .scroll-track { display: flex; flex-direction: column; align-items: center; padding-top: 38vh; padding-bottom: 50vh; }
+
+        .block { width: 100%; padding: 40px 40px; display: flex; align-items: center; justify-content: center; }
+        .block-inner { max-width: 680px; width: 100%; }
+
+        .para {
+            font-family: 'Jost', sans-serif; font-size: 1.05rem; font-weight: 200;
+            line-height: 1.9; letter-spacing: 0.04em; text-align: justify;
+            color: rgba(255,255,255,0.08); transition: color 0.8s ease;
+        }
+        .block.active .para   { color: rgba(255,255,255,0.88); }
+        .block.adjacent .para { color: rgba(255,255,255,0.25); }
+
+        #labyrinthWord { position: relative; display: inline; }
+
+        /* garden-link resets anchor styling */
+        .garden-link, .garden-link:visited, .garden-link:active { color: inherit; text-decoration: none; }
+
+        /* Quote inherits color from .para by default — only brightens when block is active */
+        #gardenQuote {
+            font-weight: 300;
+            letter-spacing: 0.06em;
+            /* no explicit color — inherits from .para so it dims with the block */
+        }
+        /* When block 9 is active, make quote stand out brighter than the rest of the para */
+        .block.active #gardenQuote {
+            color: rgba(255,255,255,1);
+            text-shadow: 0 0 8px rgba(255,255,255,0.2);
+            transition: color 1s ease, text-shadow 1s ease;
+        }
+
+        /* Per-word echo wrapper */
+        .qw {
+            position: relative;
+            display: inline;
+        }
+
+        /* Echo floats just above and slightly right of original word */
+        .qw-echo {
+            position: absolute;
+            top: -10px;
+            left: 4px;
+            white-space: nowrap;
+            font-family: 'Jost', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 200;
+            letter-spacing: 0.06em;
+            color: rgba(255,255,255,0.32);
+            filter: blur(0.8px);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 2s ease;
+            z-index: 3;
+        }
+        .qw-echo.on { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="fade-top"></div>
+<div class="fade-bottom"></div>
+
+<div class="sidebar">
+    <a href="index.html"><div class="sidebar-text emboss">THE GARDEN OF FORKING PATHS</div></a>
+</div>
+
+<a href="page2.html" class="page-title">
+    <div class="title-text emboss">BRANCHING TIME</div>
+</a>
+
+<div class="scroll-container" id="scroller">
+    <div class="scroll-track">
+
+        <div class="block" data-index="0">
+            <div class="block-inner">
+                <p class="para">Stephen Albert was watching me with a smile on his face. He was, as I have said, remarkably tall. His face was deeply lined and he had gray eyes and a gray beard. There was about him something of the priest, and something of the sailor. Later, he told me he had been a missionary in Tientsin before he "had aspired to become a Sinologist."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="1">
+            <div class="block-inner">
+                <p class="para">We sat down, I upon a large, low divan, he with his back to the window and to a large circular clock. I calculated that my pursuer, Richard Madden, could not arrive in less than an hour. My irrevocable decision could wait.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="2">
+            <div class="block-inner">
+                <p class="para">"A strange destiny," said Stephen Albert, "that of Ts'ui Pen - Governor of his native province, learned in astronomy, in astrology and tireless in the interpretation of the canonical books, a chess player, a famous poet and a calligrapher. Yet he abandoned all to make a book and a labyrinth. He gave up all the pleasures of oppression, justice, of a well-stocked bed, of banquets, and even of erudition, and shut himself up in the Pavilion of the Limpid Sun for thirteen years. At his death, his heirs found only a mess of manuscripts. The family, as you doubtless know, wished to consign them to the fire, but the executor of the estate - a Taoist or a Buddhist monk - insisted on their publication."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="3">
+            <div class="block-inner">
+                <p class="para">"Those of the blood of Ts'ui Pen," I replied, "still curse the memory of that monk. Such a publication was madness. The book is a shapeless mass of contradictory rough drafts. I examined it once upon a time: the hero dies in the third chapter, while in the fourth he is alive. As for that other enterprise of Ts'ui Pen . . . his <span id="labyrinthWord">Labyrinth</span> . . ."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="4">
+            <div class="block-inner">
+                <p class="para">"Here is the Labyrinth," Albert said, pointing to a tall, laquered writing cabinet.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="5">
+            <div class="block-inner">
+                <p class="para">"An ivory labyrinth?" I exclaimed. "A tiny labyrinth indeed . . . !"</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="6">
+            <div class="block-inner">
+                <p class="para">"A symbolic labyrinth," he corrected me. "An invisible labyrinth of time. I, a barbarous Englishman, have been given the key to this transparent mystery. After more than a hundred years most of the details are irrecoverable, lost beyond all recall, but it isn't hard to image what must have happened. At one time, Ts'ui Pen must have said; 'I am going into seclusion to write a book,' and at another, 'I am retiring to construct a maze.' Everyone assumed these were separate activities. No one realized that the book and the labyrinth were one and the same. The Pavilion of the Limpid Sun was set in the middle of an intricate garden. This may have suggested the idea of a physical maze.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="7">
+            <div class="block-inner">
+                <p class="para">"Ts'ui Pen died. In all the vast lands which once belonged to your family, no one could find the labyrinth. The novel's confusion suggested that it was the labyrinth.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="8">
+            <div class="block-inner">
+                <p class="para">Two circumstances showed me the direct solution to the problem. First, the curious legend that Ts'ui Pen had proposed to create an infinite maze, second, a fragment of a letter which I discovered."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="9">
+            <div class="block-inner">
+                <p class="para">Albert rose. For a few moments he turned his back to me. He opened the top drawer in the high black and gilded writing cabinet. He returned holding in his hand a piece of paper which had once been crimson but which had faded with the passage of time: it was rose colored, tenuous, quadrangular. Ts'ui Pen's calligraphy was justly famous. Eagerly, but without understanding, I read the words which a man of my own blood had written with a small brush: <a href="layered-experience.html" class="garden-link"><span id="gardenQuote">"I leave to various future times, but not to all, my garden of forking paths."</span></a></p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const scroller = document.getElementById('scroller');
+const blocks   = document.querySelectorAll('.block');
+let spiralDrawn = false;
+let spiralSvg   = null;
+let echoBuilt   = false;
+let echoEls     = [];
+
+// ── Spiral ────────────────────────────────────────────────────
+function drawSpiral() {
+    if (spiralDrawn) return;
+    spiralDrawn = true;
+    setTimeout(() => {
+        const word = document.getElementById('labyrinthWord');
+        if (!word) return;
+        const size = 22, pad = size + 8;
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('width', pad * 2);
+        svg.setAttribute('height', pad * 2);
+        svg.style.cssText = `position:absolute;left:${word.offsetWidth/2-pad}px;top:${word.offsetHeight/2-pad}px;overflow:visible;pointer-events:none;z-index:20;opacity:1;transition:opacity 1.2s ease;`;
+        word.appendChild(svg);
+        spiralSvg = svg;
+        const cx = pad, cy = pad, turns = 3, steps = 120;
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const a = t * turns * 2 * Math.PI - Math.PI / 2;
+            pts.push([cx + Math.cos(a) * t * size, cy + Math.sin(a) * t * size]);
+        }
+        const d = pts.map((p, i) => `${i===0?'M':'L'}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'rgba(255,255,255,0.55)');
+        path.setAttribute('stroke-width', '0.8');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(path);
+        const len = path.getTotalLength();
+        path.style.strokeDasharray = `${len}`;
+        path.style.strokeDashoffset = `${len}`;
+        setTimeout(() => {
+            path.style.transition = `stroke-dashoffset 3200ms cubic-bezier(0.2,0,0.4,1)`;
+            path.style.strokeDashoffset = '0';
+        }, 80);
+    }, 700);
+}
+
+// ── Echo words ────────────────────────────────────────────────
+function buildEchos() {
+    if (echoBuilt) return;
+    echoBuilt = true;
+    const quote = document.getElementById('gardenQuote');
+    if (!quote) return;
+    const words = quote.textContent.split(' ');
+    quote.innerHTML = words.map((w, i) =>
+        `<span class="qw"><span class="qw-text">${w}</span><span class="qw-echo" style="transition-delay:${i * 100}ms">${w}</span></span>`
+    ).join(' ');
+    echoEls = Array.from(quote.querySelectorAll('.qw-echo'));
+}
+
+function showEchos() {
+    echoEls.forEach(el => el.classList.add('on'));
+}
+
+function hideEchos() {
+    echoEls.forEach(el => el.classList.remove('on'));
+}
+
+// ── Scroll tracking ───────────────────────────────────────────
+function getActiveIndex() {
+    const mid = scroller.scrollTop + window.innerHeight / 2;
+    let closest = 0, minDist = Infinity;
+    blocks.forEach((b, i) => {
+        const d = Math.abs((b.offsetTop + b.offsetHeight / 2) - mid);
+        if (d < minDist) { minDist = d; closest = i; }
+    });
+    return closest;
+}
+
+function updateClasses() {
+    const active = getActiveIndex();
+    blocks.forEach((b, i) => {
+        b.classList.remove('active', 'adjacent');
+        if (i === active)                b.classList.add('active');
+        else if (Math.abs(i-active)===1) b.classList.add('adjacent');
+    });
+
+    if (active === 3) drawSpiral();
+    if (spiralSvg) spiralSvg.style.opacity = (active === 3) ? '1' : '0';
+
+    if (active === 9) {
+        buildEchos();
+        setTimeout(showEchos, 600);
+    } else {
+        hideEchos();
+    }
+}
+
+scroller.addEventListener('scroll', updateClasses);
+updateClasses();
+</script>
+</body>
+</html>

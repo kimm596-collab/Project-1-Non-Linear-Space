@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branching Time 2 - The Garden of Forking Paths</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Tenor+Sans&family=Jost:wght@200&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; background-color: #1e2018; overflow: hidden; }
+
+        body::before {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 200px 200px; opacity: 0.07; mix-blend-mode: screen;
+        }
+        body::after {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.32' numOctaves='6' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url(%23m)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 380px 380px; opacity: 0.05; mix-blend-mode: screen;
+        }
+
+        .fade-top, .fade-bottom { position: fixed; left: 0; width: 100%; pointer-events: none; z-index: 5; }
+        .fade-top    { top: 0;    height: 100px; background: linear-gradient(to bottom, #1e2018 0%, transparent 100%); }
+        .fade-bottom { bottom: 0; height: 60px;  background: linear-gradient(to top,    #1e2018 0%, transparent 100%); }
+
+        .emboss {
+            color: #2a2d22;
+            text-shadow: 0px -2px 1px rgba(180,190,155,0.42), 0px -3px 7px rgba(180,190,155,0.16),
+                         0px 2px 2px rgba(0,0,0,1.0), 0px 4px 12px rgba(0,0,0,0.85), 0px 2px 20px rgba(0,0,0,0.50);
+            transition: color 0.4s ease, text-shadow 0.4s ease;
+        }
+        a:hover .emboss {
+            color: #3e4232;
+            text-shadow: 0px -2px 2px rgba(190,200,165,0.55), 0px -3px 10px rgba(190,200,165,0.24),
+                         0px 2px 3px rgba(0,0,0,1.0), 0px 5px 14px rgba(0,0,0,0.95), 0px 2px 26px rgba(0,0,0,0.60);
+        }
+
+        .sidebar { position: fixed; left: 50px; bottom: 50px; transform: rotate(-90deg); transform-origin: left bottom; z-index: 20; }
+        .sidebar a { text-decoration: none; }
+        .sidebar-text { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 0.65rem; font-weight: 300; letter-spacing: 0.2em; }
+
+        .page-title { position: fixed; bottom: 50px; right: 50px; cursor: pointer; text-decoration: none; display: inline-block; z-index: 20; }
+        .title-text { font-family: 'Tenor Sans', sans-serif; font-size: 1rem; font-weight: 400; letter-spacing: 0.25em; position: relative; }
+        .title-text::after {
+            content: ''; position: absolute; left: 0; top: 50%;
+            width: 100%; height: 1px; background-color: #4a3e35;
+            transform: translateY(-50%); transform-origin: left center; transition: transform 0.8s ease;
+        }
+        .page-title:hover .title-text::after { transform: translateY(-50%) scaleX(0); }
+
+        .scroll-container { position: fixed; inset: 0; overflow-y: scroll; z-index: 2; -ms-overflow-style: none; scrollbar-width: none; }
+        .scroll-container::-webkit-scrollbar { display: none; }
+
+        .scroll-track { display: flex; flex-direction: column; align-items: center; padding-top: 38vh; padding-bottom: 50vh; }
+
+        .block { width: 100%; padding: 40px 40px; display: flex; align-items: center; justify-content: center; }
+        .block-inner { max-width: 680px; width: 100%; }
+
+        .para {
+            font-family: 'Jost', sans-serif; font-size: 1.05rem; font-weight: 200;
+            line-height: 1.9; letter-spacing: 0.04em; text-align: justify;
+            color: rgba(255,255,255,0.08); transition: color 0.8s ease;
+        }
+        .block.active .para   { color: rgba(255,255,255,0.88); }
+        .block.adjacent .para { color: rgba(255,255,255,0.25); }
+
+        #intimate, #infinite {
+            display: inline-block;
+        }
+
+        #comeIn {
+            display: block;
+            margin-top: 2.8em;
+            text-align: right;
+            font-family: 'Jost', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 200;
+            letter-spacing: 0.08em;
+            color: rgba(255,255,255,0.72);
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            opacity: 0;
+            filter: blur(6px);
+            transition: opacity 2.8s ease, filter 3.2s ease, color 0.4s ease;
+        }
+        #comeIn.visible {
+            opacity: 1;
+            filter: blur(0.4px);
+        }
+        #comeIn:hover {
+            color: rgba(255,255,255,1);
+            filter: blur(0px);
+        }
+
+        .block.active #intimate {
+            animation: dreamy 6s ease-in-out infinite;
+        }
+        .block.active #infinite {
+            animation: dreamy 8s ease-in-out infinite;
+            animation-delay: -3s;
+        }
+
+        @keyframes dreamy {
+            0%   { opacity: 0.88; filter: blur(0px);    text-shadow: none; }
+            30%  { opacity: 1;    filter: blur(0.3px);  text-shadow: 0 0 12px rgba(255,255,255,0.25); }
+            60%  { opacity: 0.65; filter: blur(0.6px);  text-shadow: 0 0 20px rgba(255,255,255,0.15); }
+            100% { opacity: 0.88; filter: blur(0px);    text-shadow: none; }
+        }
+
+        #botanical-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+
+<div class="fade-top"></div>
+<div class="fade-bottom"></div>
+
+<div class="sidebar">
+    <a href="index.html"><div class="sidebar-text emboss">THE GARDEN OF FORKING PATHS</div></a>
+</div>
+
+<a href="page2.html" class="page-title">
+    <div class="title-text emboss">BRANCHING TIME</div>
+</a>
+
+<div class="scroll-container" id="scroller">
+    <div class="scroll-track">
+
+        <div class="block" data-index="0">
+            <div class="block-inner">
+                <p class="para">Lost in these imaginary illusions I forgot my destiny - that of the hunted. For an undetermined period of time I felt myself cut off from the world, an abstract spectator. The hazy and murmuring countryside, the moon, the decline of the evening, stirred within me. Going down the gently sloping road I could not feel fatigue. The evening was at once <span id="intimate">intimate</span> and <span id="infinite">infinite</span>.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="1">
+            <div class="block-inner">
+                <p class="para">The road kept descending and branching off, through meadows misty in the twilight. A high-pitched and almost syllabic music kept coming and going, moving with the breeze, blurred by the leaves and by distance.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="2">
+            <div class="block-inner">
+                <p class="para">I thought that a man might be an enemy of other men, of the differing moments of other men, but never an enemy of a country: not of fireflies, words, gardens, streams, or the West wind.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="3">
+            <div class="block-inner">
+                <p class="para">Meditating thus I arrived at a high, rusty iron gate. Through the railings I could see an avenue bordered with poplar trees and also a kind of summer house or pavilion. Two things dawned on me at once, the first trivial and the second almost incredible: the music came from the pavilion and that music was Chinese. That was why I had accepted it fully, without paying it any attention. I do not remember whether there was a bell, a push-button, or whether I attracted attention by clapping my hands. The stuttering sparks of the music kept on.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="4">
+            <div class="block-inner">
+                <p class="para">But from the end of the avenue, from the main house, a lantern approached; a lantern which alternately, from moment to moment, was crisscrossed or put out by the trunks of the trees; a paper lantern shaped like a drum and colored like the moon. A tall man carried it. I could not see his face for the light blinded me.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="5">
+            <div class="block-inner">
+                <p class="para">He opened the gate and spoke slowly in my language.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="6">
+            <div class="block-inner">
+                <p class="para">"I see that the worthy Hsi P'eng has troubled himself to see to relieving my solitude. No doubt you want to see the garden?"</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="7">
+            <div class="block-inner">
+                <p class="para">Recognizing the name of one of our consuls, I replied, somewhat taken aback.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="8">
+            <div class="block-inner">
+                <p class="para">"The garden?"</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="9">
+            <div class="block-inner">
+                <p class="para">"The garden of forking paths."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="10">
+            <div class="block-inner">
+                <p class="para">Something stirred in my memory and I said, with incomprehensible assurance:</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="11">
+            <div class="block-inner">
+                <p class="para">"The garden of my ancestor, Ts'ui Pen."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="12">
+            <div class="block-inner">
+                <p class="para">"Your ancestor? Your illustrious ancestor? Come in."</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="13">
+            <div class="block-inner">
+                <p class="para">The damp path zigzagged like those of my childhood. When we reached the house, we went into a library filled with books from both East and West. I recognized some large volumes bound in yellow silk-manuscripts of the Lost Encyclopedia which was edited by the Third Emperor of the Luminous Dynasty. They had never been printed. A phonograph record was spinning near a bronze phoenix. I remember also a rose-glazed jar and yet another, older by many centuries, of that blue color which our potters copied from the Persians . . .</p>
+                <a href="branching-time3.html" id="comeIn"></a>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const scroller = document.getElementById('scroller');
+const blocks   = document.querySelectorAll('.block');
+
+function getActiveIndex() {
+    const mid = scroller.scrollTop + window.innerHeight / 2;
+    let closest = 0, minDist = Infinity;
+    blocks.forEach((b, i) => {
+        const d = Math.abs((b.offsetTop + b.offsetHeight / 2) - mid);
+        if (d < minDist) { minDist = d; closest = i; }
+    });
+    return closest;
+}
+
+const lastIdx    = blocks.length - 1;
+let comeInTyped  = false;
+
+function typeIn() {
+    if (comeInTyped) return;
+    comeInTyped = true;
+    const el = document.getElementById('comeIn');
+    el.textContent = '"Come in."';
+    setTimeout(() => {
+        el.classList.add('visible');
+    }, 900);
+}
+
+function updateClasses() {
+    const active = getActiveIndex();
+    blocks.forEach((b, i) => {
+        b.classList.remove('active', 'adjacent');
+        if (i === active)                b.classList.add('active');
+        else if (Math.abs(i-active)===1) b.classList.add('adjacent');
+    });
+    if (active === lastIdx) typeIn();
+}
+
+scroller.addEventListener('scroll', updateClasses);
+updateClasses();
+</script>
+</body>
+</html>

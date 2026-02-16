@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branching Time - The Garden of Forking Paths</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Tenor+Sans&family=Jost:wght@200&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%; height: 100%;
+            background-color: #1e2018;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 200px 200px; opacity: 0.07; mix-blend-mode: screen;
+        }
+        body::after {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.32' numOctaves='6' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url(%23m)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 380px 380px; opacity: 0.05; mix-blend-mode: screen;
+        }
+
+        .fade-top, .fade-bottom {
+            position: fixed; left: 0; width: 100%;
+            height: 100px; z-index: 5; pointer-events: none;
+        }
+        .fade-top    { top: 0;    background: linear-gradient(to bottom, #1e2018 0%, transparent 100%); }
+        .fade-bottom { bottom: 0; height: 60px; background: linear-gradient(to top,   #1e2018 0%, transparent 100%); }
+
+        .emboss {
+            color: #2a2d22;
+            text-shadow:
+                0px -2px 1px  rgba(180,190,155,0.42),
+                0px -3px 7px  rgba(180,190,155,0.16),
+                0px  2px 2px  rgba(0,0,0,1.0),
+                0px  4px 12px rgba(0,0,0,0.85),
+                0px  2px 20px rgba(0,0,0,0.50);
+            transition: color 0.4s ease, text-shadow 0.4s ease;
+        }
+        a:hover .emboss {
+            color: #3e4232;
+            text-shadow:
+                0px -2px 2px  rgba(190,200,165,0.55),
+                0px -3px 10px rgba(190,200,165,0.24),
+                0px  2px 3px  rgba(0,0,0,1.0),
+                0px  5px 14px rgba(0,0,0,0.95),
+                0px  2px 26px rgba(0,0,0,0.60);
+        }
+
+        .sidebar {
+            position: fixed; left: 50px; bottom: 50px;
+            transform: rotate(-90deg); transform-origin: left bottom;
+            z-index: 20;
+        }
+        .sidebar a { text-decoration: none; }
+        .sidebar-text {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 0.65rem; font-weight: 300; letter-spacing: 0.2em;
+        }
+
+        .page-title {
+            position: fixed; bottom: 50px; right: 50px;
+            cursor: pointer; text-decoration: none; display: inline-block; z-index: 20;
+        }
+        .title-text {
+            font-family: 'Tenor Sans', sans-serif;
+            font-size: 1rem; font-weight: 400; letter-spacing: 0.25em;
+            position: relative;
+        }
+        .title-text::after {
+            content: ''; position: absolute; left: 0; top: 50%;
+            width: 100%; height: 1px; background-color: #4a3e35;
+            transform: translateY(-50%); transform-origin: left center;
+            transition: transform 0.8s ease;
+        }
+        .page-title:hover .title-text::after { transform: translateY(-50%) scaleX(0); }
+
+        .scroll-container {
+            position: fixed; inset: 0;
+            overflow-y: scroll; z-index: 2;
+        }
+        .scroll-container::-webkit-scrollbar { display: none; }
+        .scroll-container { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .scroll-track {
+            display: flex; flex-direction: column; align-items: center;
+            padding-top: 38vh; padding-bottom: 50vh;
+        }
+
+        .block {
+            width: 100%; padding: 40px 40px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .block-inner { max-width: 680px; width: 100%; }
+
+        .para {
+            font-family: 'Jost', sans-serif;
+            font-size: 1.05rem; font-weight: 200;
+            line-height: 1.9; letter-spacing: 0.04em;
+            text-align: justify;
+            color: rgba(255,255,255,0.08);
+            transition: color 0.8s ease;
+        }
+
+        .block.active .para   { color: rgba(255,255,255,0.88); }
+        .block.adjacent .para { color: rgba(255,255,255,0.25); }
+
+        .bounce-down, .bounce-up { display: inline-block; }
+
+        .letter { display: inline; white-space: pre; }
+        .block:not(.active) .letter { color: rgba(255,255,255,0.08) !important; transition: color 0.8s ease; }
+        .block.adjacent .letter     { color: rgba(255,255,255,0.22) !important; }
+
+        .vibrate { display: inline; animation: vibrate 1.8s ease-in-out infinite; }
+        .vibrate:nth-child(2) { animation-delay: 0.08s; }
+        .vibrate:nth-child(3) { animation-delay: 0.16s; }
+
+        @keyframes vibrate {
+            0%,100% { transform: translate(0,0) rotate(0deg); }
+            20%     { transform: translate(-0.4px, 0.3px) rotate(-0.2deg); }
+            40%     { transform: translate(0.5px, -0.3px) rotate(0.2deg); }
+            60%     { transform: translate(-0.3px, 0.4px) rotate(-0.1deg); }
+            80%     { transform: translate(0.3px, -0.2px) rotate(0.1deg); }
+        }
+
+        #starsWord {
+            display: inline;
+            position: relative;
+            color: inherit;
+            text-decoration: none;
+            transition: color 0.3s ease, text-shadow 0.3s ease;
+            cursor: pointer;
+        }
+        #starsWord:hover {
+            color: rgba(255,255,255,1) !important;
+            text-shadow: 0 0 16px rgba(255,255,255,0.5);
+        }
+    </style>
+</head>
+<body>
+
+<div class="fade-top"></div>
+<div class="fade-bottom"></div>
+
+<div class="sidebar">
+    <a href="index.html"><div class="sidebar-text emboss">THE GARDEN OF FORKING PATHS</div></a>
+</div>
+
+<a href="page2.html" class="page-title">
+    <div class="title-text emboss">BRANCHING TIME</div>
+</a>
+
+<div class="scroll-container" id="scroller">
+    <div class="scroll-track">
+
+        <div class="block" data-index="0">
+            <div class="block-inner">
+                <p class="para" id="firstPara"><span id="gradientSentence">From utter terror I passed into a state of almost abject happiness.</span> I told myself that the duel had already started and that I had won the first encounter by besting my adversary in his first attack - even if it was only for forty minutes - by an accident of fate. I argued that so small a victory prefigured a total victory.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="1">
+            <div class="block-inner">
+                <p class="para">I argued that it was not so trivial, that were it not for the precious accident of the train schedule, I would be in prison or dead. I argued, with no less sophism, that my timorous happiness was proof that I was man enough to bring this adventure to a successful conclusion. <span id="gradientSentence2">From my weakness I drew strength that never left me.</span></p>
+            </div>
+        </div>
+
+        <div class="block" data-index="2">
+            <div class="block-inner">
+                <p class="para">I foresee that man will resign himself each day to new abominations, that soon only soldiers and bandits will be left. To them I offer this advice: Whosoever would undertake some atrocious enterprise should act as if it were already accomplished, should impose upon himself a future as irrevocable as the past.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="3">
+            <div class="block-inner">
+                <p class="para">Thus I proceeded, while with the eyes of a man already dead, I contemplated the fluctuations of the day which would probably be my last, and watched the diffuse coming of night.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="4">
+            <div class="block-inner">
+                <p class="para">The train crept along gently, amid ash trees. It slowed down and stopped, almost in the middle of a field. No one called the name of a station. "Ashgrove?" I asked some children on the platform. "Ashgrove," they replied. I got out.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="5">
+            <div class="block-inner">
+                <p class="para">A lamp lit the platform, but the children's faces remained in a shadow. One of them asked me: "Are you going to Dr. Stephen Albert's house?" Without waiting for my answer, another said: "The house is a good distance away but you won't get lost if you take the road to the left and bear to the left at every crossroad." I threw them a coin (my last), went down some stone steps and started along a deserted road. At a slight incline, the road ran downhill. It was a plain dirt way, and overhead the branches of trees intermingled, while a round moon hung low in the sky as if to keep me company.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="6">
+            <div class="block-inner">
+                <p class="para">For a moment I thought that Richard Madden might in some way have divined my desperate intent. At once I realized that this would be impossible. The advice about turning always to the left reminded me that such was the common formula for finding the central courtyard of certain labyrinths. I know something about labyrinths. Not for nothing am I the greatgrandson of Ts'ui Pen. He was Governor of Yunnan and gave up temporal power to write a novel with more characters than there are in the Hung Lou Meng, and to create a maze in which all men would lose themselves. He spent thirteen years on these oddly assorted tasks before he was assassinated by a stranger. His novel had no sense to it and nobody ever found his labyrinth.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="7">
+            <div class="block-inner">
+                <p class="para">Under the trees of England I meditated on this lost and perhaps mythical labyrinth. I imagined it untouched and perfect on the secret summit of some mountain; I imagined it drowned under rice paddies or beneath the sea; I imagined it infinite, made not only of eight-sided pavilions and of twisting paths but also of rivers, provinces and kingdoms . . . I thought of a maze of mazes, of a sinuous, ever growing maze which would take in both past and future and would somehow involve the <a href="branching-time2.html" id="starsWord">stars</a>.</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const scroller = document.getElementById('scroller');
+const blocks   = document.querySelectorAll('.block');
+const lastIdx  = blocks.length - 1;
+
+function getActiveIndex() {
+    const viewCenter = scroller.scrollTop + window.innerHeight / 2;
+    let closest = 0, minDist = Infinity;
+    blocks.forEach((b, i) => {
+        const dist = Math.abs((b.offsetTop + b.offsetHeight / 2) - viewCenter);
+        if (dist < minDist) { minDist = dist; closest = i; }
+    });
+    return closest;
+}
+
+let starsDrawn = false;
+
+function drawStars() {
+    if (starsDrawn) return;
+    starsDrawn = true;
+
+    setTimeout(() => {
+        const word = document.getElementById('starsWord');
+        if (!word) return;
+
+        const size = 12;
+        const pad  = size + 6;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg   = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('width',  pad * 2);
+        svg.setAttribute('height', pad * 2);
+
+        // Centered on the word, child of the word so it scrolls with it
+        svg.style.position      = 'absolute';
+        svg.style.left          = `${word.offsetWidth / 2 - pad}px`;
+        svg.style.top           = `${word.offsetHeight / 2 - pad}px`;
+        svg.style.overflow      = 'visible';
+        svg.style.pointerEvents = 'none';
+        svg.style.zIndex        = '20';
+        word.appendChild(svg);
+
+        const outerR = size;
+        const rot    = -Math.PI / 2;
+        const outer  = [];
+        for (let i = 0; i < 5; i++) {
+            const a = rot + (i * 2 * Math.PI / 5);
+            outer.push([pad + Math.cos(a) * outerR, pad + Math.sin(a) * outerR]);
+        }
+        const order = [0, 2, 4, 1, 3, 0];
+        const d = order.map((pi, i) =>
+            `${i === 0 ? 'M' : 'L'}${outer[pi][0].toFixed(1)},${outer[pi][1].toFixed(1)}`
+        ).join(' ');
+
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d',               d);
+        path.setAttribute('fill',            'none');
+        path.setAttribute('stroke',          'rgba(255,255,255,0.65)');
+        path.setAttribute('stroke-width',    '0.9');
+        path.setAttribute('stroke-linecap',  'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(path);
+
+        const len = path.getTotalLength();
+        path.style.strokeDasharray  = `${len}`;
+        path.style.strokeDashoffset = `${len}`;
+
+        setTimeout(() => {
+            path.style.transition       = `stroke-dashoffset 2400ms cubic-bezier(0.2, 0, 0.4, 1)`;
+            path.style.strokeDashoffset = '0';
+        }, 80);
+
+    }, 700);
+}
+
+function updateClasses() {
+    const active = getActiveIndex();
+    blocks.forEach((b, i) => {
+        b.classList.remove('active', 'adjacent');
+        if (i === active)                b.classList.add('active');
+        else if (Math.abs(i-active)===1) b.classList.add('adjacent');
+    });
+    if (active === lastIdx) drawStars();
+}
+
+scroller.addEventListener('scroll', updateClasses);
+updateClasses();
+
+function applyLetterGradient(el) {
+    if (!el) return;
+    const text  = el.textContent;
+    const total = text.length;
+    function letterColor(i) {
+        const t = i / (total - 1);
+        const e = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+        return `rgb(${Math.round(80+e*160)},${Math.round(80+e*160)},${Math.round(80+e*160)})`;
+    }
+    el.innerHTML = text.split('').map((ch, i) =>
+        ch === ' ' ? '<span class="letter"> </span>'
+                   : `<span class="letter" style="color:${letterColor(i)}">${ch}</span>`
+    ).join('');
+}
+
+applyLetterGradient(document.getElementById('gradientSentence'));
+applyLetterGradient(document.getElementById('gradientSentence2'));
+
+function vibrateFirstWords(elId, numWords) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    let wordsSeen = 0, inWord = false;
+    el.querySelectorAll('.letter').forEach((s, idx) => {
+        const ch = s.textContent;
+        if (ch === ' ') { if (inWord) { wordsSeen++; inWord = false; } }
+        else { inWord = true; }
+        if (wordsSeen < numWords) {
+            s.style.display    = 'inline-block';
+            s.style.animation  = `vibrate ${1.6+idx*0.01}s ease-in-out ${idx*0.005}s infinite`;
+        }
+    });
+}
+
+vibrateFirstWords('gradientSentence',  3);
+vibrateFirstWords('gradientSentence2', 3);
+</script>
+</body>
+</html>

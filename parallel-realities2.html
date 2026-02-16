@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parallel Realities 2 - The Garden of Forking Paths</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Tenor+Sans&family=Jost:wght@200&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%; height: 100%;
+            background-color: #000000;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 220px 220px; opacity: 0.07; mix-blend-mode: screen;
+        }
+        body::after {
+            content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.35' numOctaves='6' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url(%23m)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 380px 380px; opacity: 0.05; mix-blend-mode: screen;
+        }
+
+        .fade-top, .fade-bottom {
+            position: fixed; left: 0; width: 100%;
+            height: 100px; z-index: 5; pointer-events: none;
+        }
+        .fade-top    { top: 0;    background: linear-gradient(to bottom, #000000 0%, transparent 100%); }
+        .fade-bottom { bottom: 0; height: 60px; background: linear-gradient(to top, #000000 0%, transparent 100%); }
+
+        .sidebar {
+            position: fixed; left: 50px; bottom: 50px;
+            transform: rotate(-90deg); transform-origin: left bottom; z-index: 20;
+        }
+        .sidebar a { text-decoration: none; }
+        .sidebar-text {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 0.65rem; font-weight: 300; letter-spacing: 0.2em;
+            color: #282826;
+            text-shadow: 0px -2px 1px rgba(255,255,255,0.42), 0px -3px 7px rgba(255,255,255,0.18),
+                         0px 2px 2px rgba(0,0,0,1.0), 0px 4px 12px rgba(0,0,0,0.95);
+            transition: color 0.3s ease;
+        }
+        .sidebar a:hover .sidebar-text { color: #3e3e3c; }
+
+        .page-title {
+            position: fixed; bottom: 50px; right: 50px;
+            cursor: pointer; text-decoration: none; display: inline-block; z-index: 20;
+        }
+        .title-text {
+            font-family: 'Tenor Sans', sans-serif;
+            font-size: 1rem; font-weight: 400; letter-spacing: 0.25em;
+            position: relative; color: #282826;
+            text-shadow: 0px -2px 1px rgba(255,255,255,0.42), 0px -3px 7px rgba(255,255,255,0.18),
+                         0px 2px 2px rgba(0,0,0,1.0), 0px 4px 12px rgba(0,0,0,0.95);
+        }
+        .title-text::after {
+            content: ''; position: absolute; left: 0; top: 50%;
+            width: 100%; height: 1px; background-color: #282826;
+            transform: translateY(-50%); transform-origin: left center; transition: transform 0.8s ease;
+        }
+        .page-title:hover .title-text::after { transform: translateY(-50%) scaleX(0); }
+
+        .scroll-container {
+            position: fixed; inset: 0; overflow-y: scroll; z-index: 2; scroll-behavior: smooth;
+        }
+        .scroll-container::-webkit-scrollbar { display: none; }
+        .scroll-container { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .scroll-track {
+            display: flex; flex-direction: column; align-items: center;
+            padding-top: 42vh; padding-bottom: 42vh;
+        }
+
+        .block { width: 100%; padding: 60px 40px; display: flex; align-items: center; justify-content: center; }
+        .block-inner { max-width: 680px; width: 100%; }
+
+        .asterism {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 1.2rem; font-weight: 300; letter-spacing: 0.5em;
+            text-align: center; color: rgba(255,255,255,0.18); transition: color 0.8s ease;
+        }
+
+        .para {
+            font-family: 'Jost', sans-serif; font-size: 1.05rem; font-weight: 200;
+            line-height: 1.9; letter-spacing: 0.04em; text-align: justify;
+            color: rgba(255,255,255,0.12); transition: color 0.8s ease;
+        }
+
+        .block.active .asterism, .block.active .para   { color: rgba(255,255,255,0.92); }
+        .block.adjacent .asterism, .block.adjacent .para { color: rgba(255,255,255,0.28); }
+
+        /* fleeWord — position:relative so children are anchored to it */
+        #fleeWord {
+            display: inline;
+            position: relative;
+            color: inherit;
+            text-decoration: none;
+            transition: color 0.4s ease, text-shadow 0.4s ease;
+            cursor: pointer;
+        }
+        #fleeWord:hover {
+            color: rgba(255,255,255,1);
+            text-shadow: 0 0 18px rgba(255,255,255,0.5);
+        }
+
+        .flee-echo {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'Jost', sans-serif;
+            font-weight: 200;
+            white-space: nowrap;
+            color: rgba(255,255,255,1);
+            font-size: 1.05rem;
+            letter-spacing: 0.2em;
+            opacity: 0;
+            /* anchored at word's top-left; centered via transform */
+            left: 0;
+            top: 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="fade-top"></div>
+<div class="fade-bottom"></div>
+
+<div class="sidebar">
+    <a href="index.html"><div class="sidebar-text">THE GARDEN OF FORKING PATHS</div></a>
+</div>
+
+<a href="page2.html" class="page-title">
+    <div class="title-text">PARALLEL REALITIES</div>
+</a>
+
+<div class="scroll-container" id="scroller">
+    <div class="scroll-track">
+
+        <div class="block" data-index="0">
+            <div class="block-inner">
+                <div class="asterism">* * *</div>
+            </div>
+        </div>
+
+        <div class="block" data-index="1">
+            <div class="block-inner">
+                <p class="para">. . . and I hung up the phone. Immediately I recollected the voice that had spoken in German. It was that of Captain Richard Madden. Madden, in Viktor Runeberg's office, meant the end of all our work and - though this seemed a secondary matter, or should have seemed so to me - of our lives also. His being there meant that Runeberg had been arrested or murdered.<sup>i</sup> Before the sun set on this same day, I ran the same risk. Madden was implacable. Rather, to be more accurate, he was obliged to be implacable. An Irishman in the service of England, a man suspected of equivocal feelings if not of actual treachery, how could he fail to welcome and seize upon this extraordinary piece of luck: the discovery, capture and perhaps the deaths of two agents of Imperial Germany?</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="2">
+            <div class="block-inner">
+                <p class="para">I went up to my bedroom. Absurd though the gesture was, I closed and locked the door. I threw myself down on my narrow iron bed, and waited on my back. The never changing rooftops filled the window, and the hazy six o'clock sun hung in the sky. It seemed incredible that this day, a day without warnings or omens, might be that of my implacable death. In despite of my dead father, in despite of having been a child in one of the symmetrical gardens of Hai Feng, was I to die now?</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="3">
+            <div class="block-inner">
+                <p class="para">Then I reflected that all things happen, happen to one, precisely now. Century follows century, and things happen only in the present. There are countless men in the air, on land and at sea, and all that really happens happens to me . . . The almost unbearable memory of Madden's long horseface put an end to these wandering thoughts.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="4">
+            <div class="block-inner">
+                <p class="para">In the midst of my hatred and terror (now that it no longer matters to me to speak of terror, now that I have outwitted Richard Madden, now that my neck hankers for the hangman's noose), I knew that the fast-moving and doubtless happy soldier did not suspect that I possessed the Secret - the name of the exact site of the new British artillery park on the Ancre.</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="5">
+            <div class="block-inner">
+                <p class="para">A bird streaked across the misty sky and, absently, I turned it into an airplane and then that airplane into many in the skies of France, shattering the artillery park under a rain of bombs. If only my mouth, before it should be silenced by a bullet, could shout this name in such a way that it could be heard in Germany . . . My voice, my human voice, was weak. How could it reach the ear of the Chief?</p>
+            </div>
+        </div>
+
+        <div class="block" data-index="6">
+            <div class="block-inner">
+                <p class="para">The ear of that sick and hateful man who knew nothing of Runeberg or of me except that we were in Staffordshire. A man who, sitting in his arid Berlin office, leafed infinitely through newspapers, looking in vain for news from us. I said aloud, "I must <a href="parallel-realities3.html" id="fleeWord">flee</a>."</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const scroller    = document.getElementById('scroller');
+const blocks      = document.querySelectorAll('.block');
+const lastIdx     = blocks.length - 1;
+let fleeActive    = false;
+let fleeInterval  = null;
+
+function getActiveIndex() {
+    const viewCenter = scroller.scrollTop + window.innerHeight / 2;
+    let closest = 0, minDist = Infinity;
+    blocks.forEach((b, i) => {
+        const dist = Math.abs((b.offsetTop + b.offsetHeight / 2) - viewCenter);
+        if (dist < minDist) { minDist = dist; closest = i; }
+    });
+    return closest;
+}
+
+function spawnEcho() {
+    const word = document.getElementById('fleeWord');
+    if (!word) return;
+
+    const endScale     = 1.8 + Math.random() * 1.4;
+    const driftX       = (Math.random() - 0.5) * 60;
+    const driftY       = 30 + Math.random() * 60;
+    const dur          = 5000 + Math.random() * 4000;
+    const startOpacity = 0.55 + Math.random() * 0.20;
+
+    const echo = document.createElement('span');
+    echo.className = 'flee-echo';
+    echo.textContent = 'flee';
+    // Center echo on the word using transform
+    echo.style.transform = 'translateX(-10%) translateY(-80%) scale(1)';
+    word.appendChild(echo);
+
+    echo.animate([
+        {
+            opacity: startOpacity,
+            transform: `translateX(-10%) translateY(-80%) scale(1)`,
+            filter: 'blur(0px)'
+        },
+        {
+            opacity: startOpacity * 0.55,
+            transform: `translateX(calc(-10% + ${driftX * 0.4}px)) translateY(calc(-80% + ${driftY * 0.4}px)) scale(${1 + (endScale-1) * 0.45})`,
+            filter: 'blur(0.4px)',
+            offset: 0.45
+        },
+        {
+            opacity: startOpacity * 0.18,
+            transform: `translateX(calc(-10% + ${driftX * 0.8}px)) translateY(calc(-80% + ${driftY * 0.8}px)) scale(${1 + (endScale-1) * 0.82})`,
+            filter: 'blur(1.2px)',
+            offset: 0.78
+        },
+        {
+            opacity: 0,
+            transform: `translateX(calc(-10% + ${driftX}px)) translateY(calc(-80% + ${driftY}px)) scale(${endScale})`,
+            filter: 'blur(3px)'
+        }
+    ], {
+        duration: dur,
+        easing: 'cubic-bezier(0.1, 0.0, 0.4, 1)',
+        fill: 'forwards'
+    }).onfinish = () => echo.remove();
+}
+
+function startFlee() {
+    if (fleeActive) return;
+    fleeActive = true;
+    spawnEcho();
+    fleeInterval = setInterval(spawnEcho, 700);
+}
+
+function stopFlee() {
+    fleeActive = false;
+    clearInterval(fleeInterval);
+    fleeInterval = null;
+}
+
+function updateClasses() {
+    const active = getActiveIndex();
+    blocks.forEach((b, i) => {
+        b.classList.remove('active', 'adjacent');
+        if (i === active)                b.classList.add('active');
+        else if (Math.abs(i-active)===1) b.classList.add('adjacent');
+    });
+    if (active === lastIdx) startFlee();
+    else stopFlee();
+}
+
+scroller.addEventListener('scroll', updateClasses);
+updateClasses();
+
+// ── Audio ─────────────────────────────────────────────────────
+const audio = document.createElement('audio');
+audio.src     = 'dial.m4a';
+audio.loop    = true;
+audio.volume  = 0.5;
+audio.preload = 'auto';
+document.body.appendChild(audio);
+
+let audioStarted = false;
+function tryPlay() {
+    if (audioStarted) return;
+    audio.play().then(() => { audioStarted = true; }).catch(() => {});
+}
+tryPlay();
+['pointerdown','mousedown','touchstart','keydown','scroll','wheel'].forEach(evt => {
+    window.addEventListener(evt, tryPlay, { once: true, passive: true });
+});
+</script>
+</body>
+</html>
